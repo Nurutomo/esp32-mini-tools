@@ -23,6 +23,6 @@ except (OSError, subprocess.CalledProcessError):
     commit = "unknown"
 
 env.Append(CPPDEFINES=[
-    ("FW_VERSION", f'"{version}"'),
-    ("FW_COMMIT", f'"{commit}"'),
+    ("FW_VERSION", env.StringifyMacro(version)),
+    ("FW_COMMIT", env.StringifyMacro(commit)),
 ])

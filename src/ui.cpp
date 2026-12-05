@@ -58,7 +58,7 @@ void renderScreen(const State& current, uint16_t adc, uint8_t pin, const char* s
       char ipBuf[24] = "N/A";
 #if defined(USE_WIFI)
       wifiGetIpAddress(ipBuf, sizeof(ipBuf));
-      snprintf(line0, sizeof(line0), "WiFi: %s", isWifiActive() ? "ON" : "OFF");
+      snprintf(line0, sizeof(line0), "WiFi: %.16s", wifiStatusText());
 #else
       snprintf(line0, sizeof(line0), "WiFi: Disabled");
 #endif

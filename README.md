@@ -58,6 +58,12 @@ The workflow at `.github/workflows/build-and-deploy.yml` builds firmware on push
 
 The page cannot compile arbitrary pins: change the environment's pin flags in `platformio.ini` and build locally for other GPIO pairs. Manifests use bootloader offset `0x0`, partition-table offset `0x8000`, and application offset `0x10000`.
 
+The page also includes a browser-local `.fapp`/`.flib`/`.bin` workspace with FScript highlighting and structural diagnostics. Its device tree can browse `/apps` and `/libs`, open files up to 2 KiB, and create/delete directories and files through USB Serial or BLE UART. Sending a selected file writes it to `/apps` or `/libs`; the local workspace itself is stored in the browser. BLE UART is available on Chromium browsers with Web Bluetooth, while USB controls and firmware flashing use Web Serial.
+
+The serial/BLE command shell includes `tree`, `ls`, `cat`, `mkdir`, `touch`, `rm`, `mv`, `cp`, and `fs write64`/`fs append64` for files rooted under `/apps` and `/libs`. Hardware commands include `analog read <GPIO>`, `analog write <GPIO> <0..255>`, `i2c read <addr> <count>`, `i2c write <addr> <hex bytes>`, `spi <cs GPIO> <hex bytes>`, and `uart <rx GPIO|-1> <tx GPIO> <baud> <text>`. Use `help` for the full command list.
+
+Wi-Fi profile commands include `wifi list`, `wifi select <ssid>`, `wifi pass <password>`, `wifi connect`, `wifi disconnect`, `wifi forget`, `wifi scan`, and `wifi save`. A successful station connection disables the setup hotspot; if no station profile is available, the configured hotspot remains available.
+
 ## Notes
 
 - OLED rendering requires the display to be wired and detected at the configured I2C address.

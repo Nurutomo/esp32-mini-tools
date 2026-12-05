@@ -421,8 +421,16 @@ bool sendBluetoothResponse(const char* text) {
   return true;
 #else
   if (gpTxCharacteristic != nullptr) {
-    gpTxCharacteristic->setValue(std::string(text));
-    gpTxCharacteristic->notify();
+    const size_t length = strlen(text);
+    constexpr size_t kSafeNotifyBytes = 20;
+    for (size_t offset = 0; offset < length; offset += kSafeNotifyBytes) {
+      const size_t count = length - offset < kSafeNotifyBytes
+                               ? length - offset
+                               : kSafeNotifyBytes;
+      gpTxCharacteristic->setValue(std::string(text + offset, count));
+      if (!gpTxCharacteristic->notify()) return false;
+      if (offset + count < length) delay(2);
+    }
     return true;
   }
   return false;

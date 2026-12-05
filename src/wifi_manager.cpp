@@ -208,7 +208,10 @@ void wifiDisconnect() {
   gAutoConnecting = false;
   gAutoExhausted = false;
   gConnectFailed = false;
-  if (gWifiActive) WiFi.disconnect(false);
+  if (gWifiActive) {
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false);
+  }
 }
 
 bool wifiAutoConnect(const WifiBook& book) {
