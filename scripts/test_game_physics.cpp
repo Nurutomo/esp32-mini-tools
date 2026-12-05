@@ -25,6 +25,8 @@ int main() {
   State flappy;
   reset(flappy, true);
   assert(flappy.playerY == startY(true));
+  assert(flappy.secondaryObstacleX - flappy.obstacleX == kPipeSpacing);
+  assert(flappy.secondaryObstacleX < kScreenWidth);
   advance(flappy, 32);
   assert(flappy.over);  // falls to floor without flapping
   jump(flappy);
@@ -35,4 +37,12 @@ int main() {
   assert(flappy.velocityY == kFlappyFlapVelocity);
   advance(flappy, 2);
   assert(flappy.playerY < startY(true));
+
+  State runA, runB;
+  reset(runA, false, 1);
+  reset(runB, false, 2);
+  runA.obstacleX = runB.obstacleX = -20;
+  step(runA);
+  step(runB);
+  assert(runA.obstacleX != runB.obstacleX);  // seeded runs vary their obstacle spacing
 }

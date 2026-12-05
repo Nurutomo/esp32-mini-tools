@@ -203,6 +203,14 @@ bool wifiConnect(const WifiBook& book) {
   return wifiConnect(book.list[book.active]);
 }
 
+void wifiDisconnect() {
+  gConnecting = false;
+  gAutoConnecting = false;
+  gAutoExhausted = false;
+  gConnectFailed = false;
+  if (gWifiActive) WiFi.disconnect(false);
+}
+
 bool wifiAutoConnect(const WifiBook& book) {
   if (!ui::settings::model::profiles::valid(book) || book.count == 0) return false;
   gAutoBook = book;

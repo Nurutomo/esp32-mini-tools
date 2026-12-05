@@ -24,7 +24,10 @@ void renderNavHud(const NavigationData& nav, bool speedFocused = false);
 void renderStatusScreen(const char* statusText, const char* btMessage, int speed, uint32_t cycle);
 
 // Mini game field (Dino Run / Flappy Bird)
-void renderGameFrame(bool flappy, int16_t playerY, int16_t obstacleX, uint32_t score, bool gameOver);
+void renderGameFrame(bool flappy, int16_t playerY, int16_t obstacleX,
+                     int16_t secondaryObstacleX, int16_t obstacleY,
+                     int16_t obstacleHeight, int16_t gapTop, int16_t secondaryGapTop,
+                     bool birdObstacle, uint32_t score, bool gameOver);
 
 // Backlight and invert effects
 void flashBacklight();

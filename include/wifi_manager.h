@@ -43,6 +43,7 @@ const WifiNetwork* wifiScanResults();
 const WifiNetwork* wifiScanResult(uint8_t index);
 bool wifiConnect(const WifiBook& book);
 bool wifiConnect(const WifiCredentials& credentials);
+void wifiDisconnect();
 // Try saved networks in order; skips profiles without usable credentials.
 bool wifiAutoConnect(const WifiBook& book);
 const char* wifiStatusText();

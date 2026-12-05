@@ -31,7 +31,8 @@ void update(uint32_t now) {
 
 void reset(Screen screen) {
   gGame = screen;
-  physics::reset(gState, !isDino());
+  const uint32_t now = micros();
+  physics::reset(gState, !isDino(), now ^ millis());
   gLastFrameMs = millis();
 }
 
@@ -48,6 +49,8 @@ void render(Screen screen) {
   if (gGame != screen) reset(screen);
   update(millis());
   renderGameFrame(!isDino(), gState.playerY, gState.obstacleX,
+                  gState.secondaryObstacleX, gState.obstacleY, gState.obstacleHeight,
+                  gState.gapTop, gState.secondaryGapTop, gState.birdObstacle,
                   physics::ticksToScore(gState.ticks), gState.over);
 }
 

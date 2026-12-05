@@ -66,7 +66,7 @@ void printHelp(char* out, size_t outSize) {
       "pins i2c <sda> <scl> [addr] | pins tft <cs> <dc> <rst> <mosi> <sclk> [miso] [bl]\n"
       "pins btn <up> <down> <left> <right> <ok> <back> (-1 disables)\n"
       "ble on|off | apin <GPIO> | bpin <GPIO> | save | beep\n"
-      "wifi [on|off|scan|connect|save|select <ssid>|ssid|pass|id|user <val>]\n";
+      "wifi [on|off|scan|connect|disconnect|list|forget|save|select <ssid>|ssid|pass|id|user <val>]\n";
   Serial.print(helpText);
   writeResp(out, outSize, helpText);
 }
@@ -385,6 +385,32 @@ bool executeKernelCommand(const char* cmdLine, char* responseOut, size_t respons
     if (arg == "connect") {
       const bool ok = wifiConnect(ui::state().values.wifi);
       const char* msg = ok ? "Wi-Fi connecting" : "Wi-Fi needs an SSID and credentials";
+      Serial.println(msg);
+      writeResp(responseOut, responseSize, msg);
+      return true;
+    }
+    if (arg == "disconnect") {
+      wifiDisconnect();
+      writeResp(responseOut, responseSize, "Wi-Fi disconnected");
+      Serial.println("Wi-Fi disconnected");
+      return true;
+    }
+    if (arg == "list") {
+      const WifiBook& book = ui::state().values.wifi;
+      String out = "Saved Wi-Fi profiles:\n";
+      if (book.count == 0) out += "  (none)\n";
+      for (uint8_t i = 0; i < book.count; ++i) {
+        out += i == book.active ? "  * " : "    ";
+        out += book.list[i].ssid;
+        out += '\n';
+      }
+      Serial.print(out);
+      writeResp(responseOut, responseSize, out.c_str());
+      return true;
+    }
+    if (arg == "forget") {
+      const bool ok = ui::settings::forgetActive(ui::editableState().values);
+      const char* msg = ok ? "Saved Wi-Fi profile forgotten" : "No profile to forget";
       Serial.println(msg);
       writeResp(responseOut, responseSize, msg);
       return true;
