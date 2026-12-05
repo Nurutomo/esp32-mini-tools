@@ -1205,6 +1205,9 @@
     let isReading = false;
     let readLoopPromise = null;
     let isFlashing = false;
+    let serialReconnectPort = null;
+    let serialReconnectTimer = null;
+    let shouldAutoReconnectSerial = false;
     let commandHistory = [];
     let historyIndex = -1;
 
@@ -1326,8 +1329,21 @@
       }
     }
 
+    function scheduleSerialReconnect() {
+      if (!shouldAutoReconnectSerial || !serialReconnectPort || isFlashing || isConnected ||
+          serialReconnectTimer !== null) return;
+      serialReconnectTimer = setTimeout(async () => {
+        serialReconnectTimer = null;
+        if (shouldAutoReconnectSerial && !isFlashing && !isConnected) {
+          appendLog('SYS', 'Retrying USB serial connection...');
+          await connectToPort(serialReconnectPort);
+        }
+      }, 1000);
+    }
+
     async function connectToPort(port) {
       if (!port) return;
+      serialReconnectPort = port;
       try {
         serialStatusPill.className = 'status-pill connecting';
         serialStatusText.textContent = 'Opening port...';
@@ -1348,6 +1364,10 @@
         await port.open({ baudRate });
 
         activePort = port;
+        if (serialReconnectTimer !== null) {
+          clearTimeout(serialReconnectTimer);
+          serialReconnectTimer = null;
+        }
         const info = port.getInfo ? port.getInfo() : {};
         const usbId = info.usbVendorId ? `VID:0x${info.usbVendorId.toString(16)} PID:0x${info.usbProductId.toString(16)}` : 'USB Serial';
 
@@ -1356,16 +1376,27 @@
 
         // Start background reading loop
         isReading = true;
-        readLoopPromise = readSerialLoop();
+        shouldAutoReconnectSerial = true;
+        readLoopPromise = readSerialLoop().finally(() => {
+          readLoopPromise = null;
+        });
       } catch (err) {
         console.error('Error opening port:', err);
         updateUIConnectionState(false);
         appendLog('ERR', `Failed to open serial port: ${err.message || err}`);
+        scheduleSerialReconnect();
       }
     }
 
-    async function disconnectSerial() {
+    async function disconnectSerial({ reconnect = false } = {}) {
       if (!activePort) return;
+      if (!reconnect) {
+        shouldAutoReconnectSerial = false;
+        if (serialReconnectTimer !== null) {
+          clearTimeout(serialReconnectTimer);
+          serialReconnectTimer = null;
+        }
+      }
       try {
         appendLog('SYS', 'Disconnecting serial connection...');
         isConnected = false;
@@ -1389,17 +1420,19 @@
         activePort = null;
         updateUIConnectionState(false);
         appendLog('SYS', 'Disconnected.');
+        if (reconnect) scheduleSerialReconnect();
       }
     }
 
     async function readSerialLoop() {
       const decoder = new TextDecoder();
       let buffer = '';
+      const connectionPort = activePort;
 
-      while (isReading && activePort && activePort.readable && !isFlashing) {
+      while (isReading && connectionPort && connectionPort.readable && !isFlashing) {
         let reader = null;
         try {
-          reader = activePort.readable.getReader();
+          reader = connectionPort.readable.getReader();
           serialReader = reader;
         } catch (err) {
           console.warn('Could not acquire serial reader:', err);
@@ -1440,6 +1473,14 @@
 
       if (buffer.trim().length > 0 && !isFlashing) {
         appendLog('RX', buffer.trim());
+      }
+      if (isReading && !isFlashing && activePort === connectionPort) {
+        isReading = false;
+        isConnected = false;
+        activePort = null;
+        updateUIConnectionState(false);
+        appendLog('SYS', 'Serial stream disconnected; reconnecting automatically.');
+        scheduleSerialReconnect();
       }
     }
 
@@ -1484,6 +1525,8 @@
       try {
         const ports = await navigator.serial.getPorts();
         if (ports && ports.length > 0) {
+          serialReconnectPort = ports[0];
+          shouldAutoReconnectSerial = true;
           appendLog('SYS', `Discovered previously authorized ESP32 port. Auto-connecting...`);
           await connectToPort(ports[0]);
         } else {
@@ -1498,15 +1541,21 @@
     if ('serial' in navigator) {
       navigator.serial.addEventListener('connect', async (event) => {
         appendLog('SYS', 'ESP32 USB plugged in. Establishing shared connection...');
-        if (!isConnected && !isFlashing) {
-          await connectToPort(event.port);
+        if (shouldAutoReconnectSerial && serialReconnectPort === event.port && !isConnected && !isFlashing) {
+          scheduleSerialReconnect();
         }
       });
 
       navigator.serial.addEventListener('disconnect', async (event) => {
         appendLog('SYS', 'ESP32 USB was unplugged.');
-        if (activePort === event.port) {
-          await disconnectSerial();
+        if (activePort === event.port || serialReconnectPort === event.port) {
+          shouldAutoReconnectSerial = true;
+          serialReconnectPort = event.port;
+          if (activePort === event.port) {
+            await disconnectSerial({ reconnect: true });
+          } else {
+            scheduleSerialReconnect();
+          }
         }
       });
     }
