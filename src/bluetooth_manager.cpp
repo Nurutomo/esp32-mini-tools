@@ -37,6 +37,8 @@ BluetoothDeviceInfo gNearbyDevices[kMaxNearbyBluetoothDevices]{};
 uint8_t gNearbyDeviceCount = 0;
 #endif
 
+char gDeviceName[32] = "FlipperESP32-OS";
+bool gBtActive = false;
 portMUX_TYPE gBtMux = portMUX_INITIALIZER_UNLOCKED;
 char gLastMessage[kMaxBtMessageBytes + 1] = "Ready";
 volatile bool gConnected = false;
@@ -142,18 +144,28 @@ class TextCallbacks final : public NimBLECharacteristicCallbacks {
 
 } // namespace
 
-void initBluetooth(const char* deviceName, PacketReceivedCallback onPacket) {
+void configureBluetooth(const char* deviceName, PacketReceivedCallback onPacket) {
+  if (deviceName != nullptr && deviceName[0] != '\0') {
+    strncpy(gDeviceName, deviceName, sizeof(gDeviceName) - 1);
+    gDeviceName[sizeof(gDeviceName) - 1] = '\0';
+  }
   gpPacketCallback = onPacket;
+}
+
+void initBluetooth(const char* deviceName, PacketReceivedCallback onPacket) {
+  configureBluetooth(deviceName, onPacket);
+  if (gBtActive) return;
 
 #if defined(USE_CLASSIC_BT) && defined(CONFIG_IDF_TARGET_ESP32)
   strncpy(gLastMessage, "Ready (Classic BT)", sizeof(gLastMessage) - 1);
   gClassicSerial.register_callback(sppCallback);
   gClassicSerial.enableSSP(false, false);
-  bool started = gClassicSerial.begin(deviceName);
-  Serial.printf("[BT] Classic Bluetooth %s as '%s'\n", started ? "started" : "FAILED", deviceName);
+  bool started = gClassicSerial.begin(gDeviceName);
+  gBtActive = started;
+  Serial.printf("[BT] Classic Bluetooth %s as '%s'\n", started ? "started" : "FAILED", gDeviceName);
 #else
   strncpy(gLastMessage, "Ready (BLE)", sizeof(gLastMessage) - 1);
-  NimBLEDevice::init(deviceName);
+  NimBLEDevice::init(gDeviceName);
   gpScanner = NimBLEDevice::getScan();
   static ScanCallbacks scanCallbacks;
   gpScanner->setScanCallbacks(&scanCallbacks, false);
@@ -200,17 +212,50 @@ void initBluetooth(const char* deviceName, PacketReceivedCallback onPacket) {
 
   NimBLEAdvertising* advertising = NimBLEDevice::getAdvertising();
   advertising->enableScanResponse(true);
-  advertising->setName(deviceName);
+  advertising->setName(gDeviceName);
   advertising->addServiceUUID(kNordicServiceUuid); // preserve Android app's advertisement contract
   // CE80 is discoverable through GATT after the camera connects; advertising it
   // alongside the 128-bit NUS UUID can overflow the legacy 31-byte payload.
   bool advStarted = advertising->start();
+  gBtActive = true;
   Serial.printf("[BLE] Advertised as '%s' (%s)\n  NUS: %s; X3 service available after connection\n",
-                deviceName, advStarted ? "STARTED" : "FAILED", kNordicServiceUuid);
+                gDeviceName, advStarted ? "STARTED" : "FAILED", kNordicServiceUuid);
 #endif
 }
 
+void setBluetoothEnabled(bool enable) {
+  if (enable) {
+    if (!gBtActive) initBluetooth(gDeviceName, gpPacketCallback);
+    return;
+  }
+  if (!gBtActive) return;
+
+#if defined(USE_CLASSIC_BT) && defined(CONFIG_IDF_TARGET_ESP32)
+  gClassicSerial.end();
+  Serial.println("[BT] Classic Bluetooth OFF");
+#else
+  if (gpScanner != nullptr && gpScanner->isScanning()) {
+    gpScanner->stop();
+  }
+  NimBLEDevice::stopAdvertising();
+  NimBLEDevice::deinit(true);
+  gpTxCharacteristic = nullptr;
+  gpX3TxCharacteristic = nullptr;
+  gpScanner = nullptr;
+  gNearbyDeviceCount = 0;
+  Serial.println("[BLE] Bluetooth LE OFF");
+#endif
+  gConnected = false;
+  gBtActive = false;
+  resetRxBuffer();
+}
+
+bool isBluetoothEnabled() {
+  return gBtActive;
+}
+
 void updateBluetooth() {
+  if (!gBtActive) return;
 #if defined(USE_CLASSIC_BT) && defined(CONFIG_IDF_TARGET_ESP32)
   uint8_t incoming[128];
   size_t count = 0;
@@ -336,6 +381,7 @@ bool isBluetoothConnected() {
 }
 
 const char* getBluetoothStatus() {
+  if (!gBtActive) return "BT OFF";
 #if defined(USE_CLASSIC_BT) && defined(CONFIG_IDF_TARGET_ESP32)
   return gConnected ? "BT Connected" : "BT Ready (SPP)";
 #else

@@ -6,7 +6,7 @@ namespace ui {
 namespace about {
 
 void render() {
-  display::text("About", "ESP32 OLED UI");
+  display::text("About", "FlipperESP32 MiniOS");
 }
 
 }  // namespace about

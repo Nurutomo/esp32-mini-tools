@@ -8,13 +8,18 @@ namespace {
 
 constexpr Item kItems[] = {
     {"Navigation", Screen::Navigation},
-    {"Button monitor", Screen::ButtonMonitor},
-    {"About", Screen::About},
-    {"Bluetooth info", Screen::BluetoothInfo},
+    {"Apps (.fapp)", Screen::AppsMenu},
+    {"DynLibs (.flib)", Screen::LibsMenu},
+    {"WiFi & BLE", Screen::Connectivity},
+    {"Display HAL", Screen::DisplayConfig},
+    {"Pinout HAL", Screen::PinConfig},
     {"Settings", Screen::Settings},
+    {"Button monitor", Screen::ButtonMonitor},
+    {"Bluetooth info", Screen::BluetoothInfo},
     {"Dino Run", Screen::DinoGame},
     {"Flappy Bird", Screen::FlappyBird},
     {"Insta360 remote", Screen::Insta360Remote},
+    {"About", Screen::About},
 };
 
 }  // namespace

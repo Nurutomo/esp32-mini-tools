@@ -17,7 +17,10 @@ struct BluetoothDeviceInfo {
 constexpr uint8_t kMaxNearbyBluetoothDevices = 8;
 
 // Initialize Bluetooth subsystem (Classic BT on ESP32 Classic target, NimBLE BLE on C3/S3/others)
+void configureBluetooth(const char* deviceName, PacketReceivedCallback onPacket);
 void initBluetooth(const char* deviceName, PacketReceivedCallback onPacket);
+void setBluetoothEnabled(bool enable);
+bool isBluetoothEnabled();
 
 // Periodic update loop (handles chunk timeouts, line flushing, and connection events)
 void updateBluetooth();

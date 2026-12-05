@@ -22,12 +22,19 @@ struct WifiBook {
 
 #if defined(USE_WIFI)
 
+#include <stddef.h>
+
+struct SystemConfig;
+
 struct WifiNetwork {
   char ssid[33];
   int16_t rssi;
 };
 
 void initWifi();
+void setWifiEnabled(bool enable, const SystemConfig& cfg);
+bool isWifiActive();
+void wifiGetIpAddress(char* out, size_t outSize);
 void updateWifi(uint32_t now);
 void startWifiScan();
 bool wifiScanRunning();

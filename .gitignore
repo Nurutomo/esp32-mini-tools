@@ -2,6 +2,7 @@
 .venv/
 __pycache__/
 dist/
+.claude
 
 # Android build artifacts & IDE caches
 .gradle/

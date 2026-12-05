@@ -9,10 +9,11 @@ void turnLedOn();
 void turnLedOff();
 void prepareForI2C();
 
-// Display lifecycle & rendering
+// Display lifecycle & rendering (backed by DisplayHAL)
 bool initDisplay(uint8_t sdaPin, uint8_t sclPin);
 void renderBootAnimation(uint32_t elapsedMs);
 bool isDisplayReady();
+bool hasDisplayOutput();
 uint8_t getDisplayAddress();
 
 // Renders either Navigation HUD or Status Screen depending on active state

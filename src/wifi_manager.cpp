@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "ui/settings_model.h"
+#include "system_config_model.h"
 
 namespace {
 
@@ -16,6 +17,8 @@ constexpr uint32_t kConnectTimeoutMs = 20000;
 
 WifiNetwork gNetworks[kMaxScanResults];
 uint8_t gNetworkCount = 0;
+bool gWifiActive = false;
+bool gApActive = false;
 bool gScanRunning = false;
 bool gConnecting = false;
 uint32_t gConnectStartedMs = 0;
@@ -34,7 +37,13 @@ bool connectProfile(const WifiCredentials& credentials, uint32_t now) {
                                                 credentials.identity,
                                                 credentials.username)) return false;
 
-  WiFi.disconnect(true);
+  if (!gWifiActive) {
+    WiFi.mode(WIFI_STA);
+    WiFi.setAutoReconnect(true);
+    gWifiActive = true;
+  } else {
+    WiFi.disconnect(false);
+  }
   if (security == ui::settings::model::Security::Eduroam) {
 #if CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT
     // ponytail: no CA certificate, so the RADIUS server is not validated. Add a
@@ -73,10 +82,60 @@ bool tryNextAutoProfile(uint32_t now) {
 void initWifi() {
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  gWifiActive = true;
+  gApActive = false;
+}
+
+void setWifiEnabled(bool enable, const SystemConfig& cfg) {
+  if (enable) {
+    const bool hasSta = cfg.staSsid[0] != '\0';
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.setAutoReconnect(true);
+    WiFi.softAP(cfg.apSsid, cfg.apPass);
+    gApActive = true;
+    gWifiActive = true;
+    if (hasSta) {
+      WiFi.begin(cfg.staSsid, cfg.staPass);
+      gConnecting = true;
+      gConnectFailed = false;
+      gConnectStartedMs = millis();
+    }
+    Serial.printf("[NET] WiFi ON | AP: %s | IP: %s\n",
+                  cfg.apSsid, WiFi.softAPIP().toString().c_str());
+  } else {
+    gScanRunning = false;
+    gConnecting = false;
+    gAutoConnecting = false;
+    WiFi.disconnect(true);
+    WiFi.softAPdisconnect(true);
+    WiFi.mode(WIFI_OFF);
+    gWifiActive = false;
+    gApActive = false;
+    Serial.println("[NET] WiFi OFF (Radio Disabled)");
+  }
+}
+
+bool isWifiActive() { return gWifiActive; }
+
+void wifiGetIpAddress(char* out, size_t outSize) {
+  if (out == nullptr || outSize == 0) return;
+  if (!gWifiActive) {
+    snprintf(out, outSize, "OFF");
+    return;
+  }
+  if (WiFi.status() == WL_CONNECTED) {
+    snprintf(out, outSize, "%s", WiFi.localIP().toString().c_str());
+    return;
+  }
+  if (gApActive) {
+    snprintf(out, outSize, "%s", WiFi.softAPIP().toString().c_str());
+    return;
+  }
+  snprintf(out, outSize, "STA idle");
 }
 
 void startWifiScan() {
-  if (gScanRunning) return;
+  if (!gWifiActive || gScanRunning) return;
   gNetworkCount = 0;
   gScanRunning = true;
   WiFi.scanNetworks(/*async=*/true, /*show_hidden=*/true);
@@ -93,6 +152,7 @@ const WifiNetwork* wifiScanResult(uint8_t index) {
 }
 
 void updateWifi(uint32_t now) {
+  if (!gWifiActive) return;
   if (gScanRunning) {
     const int16_t found = WiFi.scanComplete();
     if (found >= 0) {
@@ -153,10 +213,11 @@ bool wifiAutoConnect(const WifiBook& book) {
 }
 
 const char* wifiStatusText() {
+  if (!gWifiActive) return "Wi-Fi OFF";
   if (WiFi.status() == WL_CONNECTED) return "Connected";
   if (gConnecting) return "Connecting...";
   if (gConnectFailed) return "Connect failed";
-  return "Not connected";
+  return gApActive ? "AP Active" : "Not connected";
 }
 
 bool isWifiConnected() { return WiFi.status() == WL_CONNECTED; }
