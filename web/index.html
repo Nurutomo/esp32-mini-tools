@@ -2216,10 +2216,10 @@ END
 
     function safeWorkspaceName(value) {
       const name = value.split(/[\\/]/).pop().trim();
-      if (!name || name.includes('..') || !/^[A-Za-z0-9._-]+\.(fapp|flib|bin)$/i.test(name)) {
-        throw new Error('Filename must be a simple .fapp, .flib, or .bin name.');
+      if (!name || name.length > 255 || name.includes('..') || !/^[A-Za-z0-9._-]+\.(fapp|flib|bin)$/i.test(name)) {
+        throw new Error('Filename must be a simple .fapp, .flib, or .bin name up to 255 characters.');
       }
-      return name;
+      return name.replace(/\.(fapp|flib|bin)$/i, (_, extension) => `.${extension.toLowerCase()}`);
     }
 
     function saveIdeWorkspace() {
@@ -2385,8 +2385,14 @@ END
         if (!bytes.length) {
           if (!await sendSerialText(`touch ${path}`)) throw new Error('Could not create the file on the device.');
         } else {
-          for (let offset = 0; offset < bytes.length; offset += 240) {
-            const chunk = bytes.subarray(offset, Math.min(offset + 240, bytes.length));
+          const commandPrefix = 'fs append64 ';
+          const maxChunkBytes = Math.min(
+            240,
+            Math.floor((511 - commandPrefix.length - path.length - 1) / 4) * 3,
+          );
+          if (maxChunkBytes < 1) throw new Error('Filename is too long for the device command buffer.');
+          for (let offset = 0; offset < bytes.length; offset += maxChunkBytes) {
+            const chunk = bytes.subarray(offset, Math.min(offset + maxChunkBytes, bytes.length));
             const encoded = bytesToBase64(chunk);
             if (!await sendSerialText(`fs ${offset === 0 ? 'write64' : 'append64'} ${path}|${encoded}`)) {
               throw new Error('Serial transfer stopped before the file was complete.');
@@ -2414,7 +2420,7 @@ END
       for (const inputFile of event.target.files || []) {
         try {
           const name = safeWorkspaceName(inputFile.name);
-          const binary = name.endsWith('.bin');
+          const binary = name.toLowerCase().endsWith('.bin');
           const content = binary ? bytesToBase64(new Uint8Array(await inputFile.arrayBuffer())) : await inputFile.text();
           addIdeFile({name, content, binary});
         } catch (error) {
