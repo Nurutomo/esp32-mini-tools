@@ -27,12 +27,14 @@ constexpr uint16_t kBootMelodyHz[] = {659, 784, 988, 1319};
 constexpr uint16_t kBootNoteMs = 90;
 constexpr uint16_t kBootGapMs = 35;
 constexpr size_t kSerialCommandSize = 512;
+constexpr size_t kCommandResponseSize = 4096;
 
 volatile uint8_t gRequestedAnalogPin = ui::settings::kDefaultAnalogButtonPin;
 volatile uint8_t gActiveAnalogPin = ui::settings::kDefaultAnalogButtonPin;
 volatile uint16_t gAnalogInputValue = 0;
 char gSerialCommand[kSerialCommandSize];
 size_t gSerialCommandLength = 0;
+char gCommandResponse[kCommandResponseSize];
 
 void analogInputTask(void* parameter) {
   (void)parameter;
@@ -64,8 +66,8 @@ void pollSerialCommands() {
     if (c == '\r' || c == '\n') {
       if (gSerialCommandLength > 0) {
         gSerialCommand[gSerialCommandLength] = '\0';
-        char resp[256] = "";
-        if (!executeKernelCommand(gSerialCommand, resp, sizeof(resp))) {
+        gCommandResponse[0] = '\0';
+        if (!executeKernelCommand(gSerialCommand, gCommandResponse, sizeof(gCommandResponse))) {
           Serial.println("Unknown command. Use 'help' for the command list.");
         }
         gSerialCommandLength = 0;
@@ -98,15 +100,15 @@ void onBluetoothPacket(const char* packet, size_t len) {
   // Allow FlipperOS CLI commands over BLE (prefixed with "os:" or multi-char kernel commands),
   // while keeping ordinary text messages routed to the status screen.
   if (strncmp(packet, "os:", 3) == 0) {
-    char resp[256] = "";
-    executeKernelCommand(packet + 3, resp, sizeof(resp));
-    if (resp[0] != '\0') sendBluetoothResponse(resp);
+    gCommandResponse[0] = '\0';
+    executeKernelCommand(packet + 3, gCommandResponse, sizeof(gCommandResponse));
+    if (gCommandResponse[0] != '\0') sendBluetoothResponse(gCommandResponse);
     return;
   }
   if (len > 1) {
-    char resp[256] = "";
-    if (executeKernelCommand(packet, resp, sizeof(resp))) {
-      if (resp[0] != '\0') sendBluetoothResponse(resp);
+    gCommandResponse[0] = '\0';
+    if (executeKernelCommand(packet, gCommandResponse, sizeof(gCommandResponse))) {
+      if (gCommandResponse[0] != '\0') sendBluetoothResponse(gCommandResponse);
       return;
     }
   }

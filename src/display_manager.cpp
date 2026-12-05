@@ -104,12 +104,7 @@ void drawHeaderBar(const char* title) {
 void drawSelectableRow(int y, int h, const char* label, bool selected) {
   if (selected) {
     displayHal.drawRoundRect(1, y - 1, OLED_WIDTH - 2, h, 2, true, true);
-    const size_t len = label != nullptr ? strlen(label) : 0;
-    int cx = 5;
-    for (size_t i = 0; i < len && cx <= OLED_WIDTH - 6; ++i) {
-      displayHal.drawChar(cx, y, label[i], false, true, 1, false);
-      cx += 6;
-    }
+    displayHal.drawText(5, y, label != nullptr ? label : "", true, 1);
   } else {
     displayHal.drawText(5, y, label != nullptr ? label : "", false, 1);
   }
@@ -289,13 +284,15 @@ void renderNavHud(const NavigationData& nav, bool speedFocused) {
   handleFlashEffect();
 }
 
-void renderGameFrame(bool flappy, int16_t playerY, int16_t obstacleX, uint32_t score, bool gameOver) {
+void renderGameFrame(bool flappy, int16_t playerY, int16_t obstacleX,
+                     int16_t secondaryObstacleX, int16_t obstacleY,
+                     int16_t obstacleHeight, int16_t gapTop, int16_t secondaryGapTop,
+                     bool birdObstacle, uint32_t score, bool gameOver) {
   if (!hasDisplayOutput()) return;
   prepareForI2C();
 
   constexpr int16_t kGroundY = 53;
   constexpr int16_t kObstacleW = 7;
-  constexpr int16_t kObstacleH = 12;
 
   displayHal.clear();
   char hdr[24];
@@ -304,14 +301,22 @@ void renderGameFrame(bool flappy, int16_t playerY, int16_t obstacleX, uint32_t s
   displayHal.drawLine(0, kGroundY, OLED_WIDTH - 1, kGroundY, true);
 
   if (flappy) {
-    const int16_t gapTop = kObstacleH + 14;
-    const int16_t lowerHeight = kGroundY - gapTop - 20;
-    displayHal.drawRect(obstacleX, 0, kObstacleW, gapTop, true, true);
-    if (lowerHeight > 0) {
-      displayHal.drawRect(obstacleX, gapTop + 20, kObstacleW, lowerHeight, true, true);
-    }
+    constexpr int16_t kGapHeight = 28;
+    auto drawPipePair = [&](int16_t x, int16_t pipeGapTop) {
+      displayHal.drawRect(x, 0, kObstacleW, pipeGapTop, true, true);
+      const int16_t lowerHeight = kGroundY - pipeGapTop - kGapHeight;
+      if (lowerHeight > 0) {
+        displayHal.drawRect(x, pipeGapTop + kGapHeight, kObstacleW, lowerHeight, true, true);
+      }
+    };
+    drawPipePair(obstacleX, gapTop);
+    drawPipePair(secondaryObstacleX, secondaryGapTop);
+  } else if (birdObstacle) {
+    displayHal.drawRect(obstacleX, obstacleY, 10, 5, false, true);
+    displayHal.drawLine(obstacleX + 2, obstacleY + 2, obstacleX + 5, obstacleY - 1, true);
+    displayHal.drawLine(obstacleX + 5, obstacleY - 1, obstacleX + 8, obstacleY + 2, true);
   } else {
-    displayHal.drawRect(obstacleX, kGroundY - kObstacleH, kObstacleW, kObstacleH, true, true);
+    displayHal.drawRect(obstacleX, obstacleY, kObstacleW, obstacleHeight, true, true);
   }
 
   displayHal.drawRect(18, playerY, 8, 8, true, true);
@@ -502,6 +507,19 @@ void text(const char* title, const char* body) {
   displayHal.clear();
   drawHeaderBar(title);
   displayHal.drawText(2, 23, body != nullptr ? body : "", false, 1);
+  displayHal.flush();
+}
+
+void textLines(const char* title, const char* const* lines, uint8_t count,
+               const char* footer) {
+  if (!hasDisplayOutput()) return;
+  prepareForI2C();
+  displayHal.clear();
+  drawHeaderBar(title);
+  for (uint8_t i = 0; i < count && i < 4; ++i) {
+    displayHal.drawText(2, 18 + i * 9, lines[i] != nullptr ? lines[i] : "", false, 1);
+  }
+  if (footer != nullptr) displayHal.drawText(2, 57, footer, false, 1);
   displayHal.flush();
 }
 

@@ -625,6 +625,29 @@
       line-height: 1.5;
     }
 
+    .ide-card { grid-column: 1 / -1; }
+    .ide-grid { display: grid; grid-template-columns: minmax(190px, 260px) minmax(0, 1fr); gap: 14px; }
+    .ide-sidebar, .ide-editor { min-width: 0; }
+    .ide-sidebar { display: flex; flex-direction: column; gap: 8px; }
+    .ide-file-list { list-style: none; max-height: 330px; overflow: auto; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); }
+    .ide-file-list button { width: 100%; padding: 8px 10px; text-align: left; color: var(--text-muted); background: transparent; border: 0; border-bottom: 1px solid var(--border-subtle); cursor: pointer; font: 12px var(--mono-font); }
+    .ide-file-list button:hover, .ide-file-list button.active { color: #fff; background: var(--bg-surface-hover); }
+    .ide-editor { display: flex; flex-direction: column; gap: 8px; }
+    .ide-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .ide-toolbar input { flex: 1; min-width: 180px; }
+    .code-editor { position: relative; min-height: 330px; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; background: var(--terminal-bg); }
+    .code-editor pre, .code-editor textarea { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 12px; border: 0; border-radius: 0; font: 12px/1.55 var(--mono-font); white-space: pre; overflow: auto; tab-size: 2; }
+    .code-editor pre { pointer-events: none; color: #dbeafe; }
+    .code-editor textarea { resize: vertical; color: transparent; -webkit-text-fill-color: transparent; caret-color: #fff; background: transparent; outline: none; }
+    .code-editor textarea::selection { color: transparent; background: rgba(59,130,246,.35); }
+    .tok-key { color: #c084fc; font-weight: 700; }
+    .tok-string { color: #86efac; }
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-meta { color: #fbbf24; }
+    .ide-diagnostics { max-height: 110px; overflow: auto; padding: 8px; border-radius: var(--radius-sm); background: var(--terminal-bg); color: var(--text-muted); font: 11px/1.5 var(--mono-font); }
+    .ide-diagnostics .error { color: #fca5a5; }
+    .ide-diagnostics .ok { color: #6ee7b7; }
+
     /* Mobile Responsive Optimizations */
     @media (max-width: 768px) {
       header {
@@ -776,6 +799,9 @@
         width: 100%;
         justify-content: space-between;
       }
+
+      .ide-grid { grid-template-columns: 1fr; }
+      .ide-sidebar { order: 1; }
     }
   </style>
 
@@ -1091,9 +1117,12 @@
       <div class="quick-bar">
         <span style="font-size: 11px; font-family: var(--mono-font); color: var(--text-dim);">Quick send:</span>
         <button class="quick-chip" data-cmd="help">help</button>
-        <button class="quick-chip" data-cmd="status">status</button>
-        <button class="quick-chip" data-cmd="ping">ping</button>
-        <button class="quick-chip" data-cmd="info">info</button>
+        <button class="quick-chip" data-cmd="wifi">wifi</button>
+        <button class="quick-chip" data-cmd="wifi list">wifi list</button>
+        <button class="quick-chip" data-cmd="wifi connect">wifi connect</button>
+        <button class="quick-chip" data-cmd="wifi disconnect">wifi disconnect</button>
+        <button class="quick-chip" data-cmd="wifi scan">wifi scan</button>
+        <button class="quick-chip" data-cmd="tree /">tree /</button>
       </div>
 
       <!-- Input and Send Controls -->
@@ -1120,10 +1149,50 @@
       </div>
 
     </div>
+
+    <section class="card ide-card">
+      <div class="card-header">
+        <div class="card-title">FScript IDE &amp; File Workspace</div>
+        <span class="brand-badge">.fapp · .flib · .bin</span>
+      </div>
+      <p class="info-note">Edit and validate FScript locally, then send files through the connected USB serial or BLE UART transport. The local workspace is saved in this browser.</p>
+      <div class="ide-grid">
+        <aside class="ide-sidebar">
+          <label for="ide-file-list">Workspace tree · /apps · /libs</label>
+          <ul class="ide-file-list" id="ide-file-list"></ul>
+          <label for="ide-device-path">Device filesystem</label>
+          <div class="ide-toolbar">
+            <input id="ide-device-path" type="text" value="/" aria-label="Device directory">
+            <button class="btn btn-secondary btn-sm" id="ide-refresh-device">Refresh</button>
+            <button class="btn btn-secondary btn-sm" id="ide-mkdir-device">New folder</button>
+          </div>
+          <ul class="ide-file-list" id="ide-device-list"></ul>
+          <button class="btn btn-danger btn-sm" id="ide-delete-device-file">Delete selected device file</button>
+          <input id="ide-import-input" type="file" accept=".fapp,.flib,.bin" multiple>
+          <button class="btn btn-secondary btn-sm" id="ide-import-files">Import files</button>
+          <button class="btn btn-secondary btn-sm" id="ide-export-file">Export selected</button>
+          <button class="btn btn-danger btn-sm" id="ide-delete-file">Delete selected</button>
+        </aside>
+        <div class="ide-editor">
+          <div class="ide-toolbar">
+            <input id="ide-filename" type="text" value="new_app.fapp" aria-label="Workspace filename">
+            <button class="btn btn-secondary btn-sm" id="ide-new-file">New</button>
+            <button class="btn btn-secondary btn-sm" id="ide-save-file">Save local</button>
+            <button class="btn btn-primary btn-sm" id="ide-send-file">Send to ESP32</button>
+          </div>
+          <div class="code-editor">
+            <pre id="ide-highlight" aria-hidden="true"></pre>
+            <textarea id="ide-code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="FScript editor"></textarea>
+          </div>
+          <div class="ide-diagnostics" id="ide-diagnostics" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <footer style="max-width: 1400px; margin: 0 auto 32px; padding: 12px 24px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-family: var(--mono-font); color: var(--text-dim); border-top: 1px solid var(--border-subtle); flex-wrap: wrap; gap: 8px;">
-    <span>ESP32 Mini Tools &bull; Single-Connection Web Studio &amp; Flasher</span>
+    <span><a href="https://github.com/Nurutomo/esp32-mini-tools" target="_blank" rel="noopener noreferrer" style="color:inherit;">ESP32 Mini Tools</a> &bull; Web Studio &amp; Flasher</span>
     <span id="footer-build-info">Build: dev</span>
   </footer>
 
@@ -1136,6 +1205,9 @@
     let isReading = false;
     let readLoopPromise = null;
     let isFlashing = false;
+    let serialReconnectPort = null;
+    let serialReconnectTimer = null;
+    let shouldAutoReconnectSerial = false;
     let commandHistory = [];
     let historyIndex = -1;
 
@@ -1257,8 +1329,21 @@
       }
     }
 
+    function scheduleSerialReconnect() {
+      if (!shouldAutoReconnectSerial || !serialReconnectPort || isFlashing || isConnected ||
+          serialReconnectTimer !== null) return;
+      serialReconnectTimer = setTimeout(async () => {
+        serialReconnectTimer = null;
+        if (shouldAutoReconnectSerial && !isFlashing && !isConnected) {
+          appendLog('SYS', 'Retrying USB serial connection...');
+          await connectToPort(serialReconnectPort);
+        }
+      }, 1000);
+    }
+
     async function connectToPort(port) {
       if (!port) return;
+      serialReconnectPort = port;
       try {
         serialStatusPill.className = 'status-pill connecting';
         serialStatusText.textContent = 'Opening port...';
@@ -1279,6 +1364,10 @@
         await port.open({ baudRate });
 
         activePort = port;
+        if (serialReconnectTimer !== null) {
+          clearTimeout(serialReconnectTimer);
+          serialReconnectTimer = null;
+        }
         const info = port.getInfo ? port.getInfo() : {};
         const usbId = info.usbVendorId ? `VID:0x${info.usbVendorId.toString(16)} PID:0x${info.usbProductId.toString(16)}` : 'USB Serial';
 
@@ -1287,16 +1376,27 @@
 
         // Start background reading loop
         isReading = true;
-        readLoopPromise = readSerialLoop();
+        shouldAutoReconnectSerial = true;
+        readLoopPromise = readSerialLoop().finally(() => {
+          readLoopPromise = null;
+        });
       } catch (err) {
         console.error('Error opening port:', err);
         updateUIConnectionState(false);
         appendLog('ERR', `Failed to open serial port: ${err.message || err}`);
+        scheduleSerialReconnect();
       }
     }
 
-    async function disconnectSerial() {
+    async function disconnectSerial({ reconnect = false } = {}) {
       if (!activePort) return;
+      if (!reconnect) {
+        shouldAutoReconnectSerial = false;
+        if (serialReconnectTimer !== null) {
+          clearTimeout(serialReconnectTimer);
+          serialReconnectTimer = null;
+        }
+      }
       try {
         appendLog('SYS', 'Disconnecting serial connection...');
         isConnected = false;
@@ -1320,17 +1420,19 @@
         activePort = null;
         updateUIConnectionState(false);
         appendLog('SYS', 'Disconnected.');
+        if (reconnect) scheduleSerialReconnect();
       }
     }
 
     async function readSerialLoop() {
       const decoder = new TextDecoder();
       let buffer = '';
+      const connectionPort = activePort;
 
-      while (isReading && activePort && activePort.readable && !isFlashing) {
+      while (isReading && connectionPort && connectionPort.readable && !isFlashing) {
         let reader = null;
         try {
-          reader = activePort.readable.getReader();
+          reader = connectionPort.readable.getReader();
           serialReader = reader;
         } catch (err) {
           console.warn('Could not acquire serial reader:', err);
@@ -1351,7 +1453,7 @@
               for (const line of lines) {
                 const cleaned = line.replace(/\r$/, '');
                 if (cleaned.length > 0) {
-                  appendLog('RX', cleaned);
+                  if (!handleIdeTransportLine(cleaned)) appendLog('RX', cleaned);
                 }
               }
             }
@@ -1372,26 +1474,39 @@
       if (buffer.trim().length > 0 && !isFlashing) {
         appendLog('RX', buffer.trim());
       }
+      if (isReading && !isFlashing && activePort === connectionPort) {
+        isReading = false;
+        isConnected = false;
+        activePort = null;
+        updateUIConnectionState(false);
+        appendLog('SYS', 'Serial stream disconnected; reconnecting automatically.');
+        scheduleSerialReconnect();
+      }
     }
 
     async function sendSerialText(text) {
-      if (!activePort || !activePort.writable) {
-        appendLog('ERR', 'Cannot send: Serial port is not connected.');
-        return;
-      }
       if (!text) return;
 
-      try {
-        let ending = lineEndingSelect.value;
-        ending = ending.replace(/\\r/g, '\r').replace(/\\n/g, '\n');
+      const ending = lineEndingSelect.value.replace(/\\r/g, '\r').replace(/\\n/g, '\n');
+      if ((!activePort || !activePort.writable) && bleChar) {
+        await sendBluetoothCommand(text + ending);
+        return true;
+      }
+      if (!activePort || !activePort.writable) {
+        appendLog('ERR', 'Connect USB Serial or BLE UART before sending.');
+        return false;
+      }
 
+      try {
         const encoder = new TextEncoder();
         serialWriter = activePort.writable.getWriter();
         await serialWriter.write(encoder.encode(text + ending));
         appendLog('TX', text);
+        return true;
       } catch (err) {
         console.error('Serial send error:', err);
         appendLog('ERR', `Send error: ${err.message || err}`);
+        return false;
       } finally {
         if (serialWriter) {
           try { serialWriter.releaseLock(); } catch (_) {}
@@ -1410,6 +1525,8 @@
       try {
         const ports = await navigator.serial.getPorts();
         if (ports && ports.length > 0) {
+          serialReconnectPort = ports[0];
+          shouldAutoReconnectSerial = true;
           appendLog('SYS', `Discovered previously authorized ESP32 port. Auto-connecting...`);
           await connectToPort(ports[0]);
         } else {
@@ -1424,15 +1541,21 @@
     if ('serial' in navigator) {
       navigator.serial.addEventListener('connect', async (event) => {
         appendLog('SYS', 'ESP32 USB plugged in. Establishing shared connection...');
-        if (!isConnected && !isFlashing) {
-          await connectToPort(event.port);
+        if (shouldAutoReconnectSerial && serialReconnectPort === event.port && !isConnected && !isFlashing) {
+          scheduleSerialReconnect();
         }
       });
 
       navigator.serial.addEventListener('disconnect', async (event) => {
         appendLog('SYS', 'ESP32 USB was unplugged.');
-        if (activePort === event.port) {
-          await disconnectSerial();
+        if (activePort === event.port || serialReconnectPort === event.port) {
+          shouldAutoReconnectSerial = true;
+          serialReconnectPort = event.port;
+          if (activePort === event.port) {
+            await disconnectSerial({ reconnect: true });
+          } else {
+            scheduleSerialReconnect();
+          }
         }
       });
     }
@@ -1675,10 +1798,14 @@
     });
 
     // Send Serial command
-    function handleSend() {
+    async function handleSend() {
       const text = serialTxInput.value;
       if (!text || isFlashing) return;
-      sendSerialText(text);
+      try {
+        await sendSerialText(text);
+      } catch (err) {
+        appendLog('ERR', `Bluetooth send failed: ${err.message || err}`);
+      }
       commandHistory.push(text);
       historyIndex = commandHistory.length;
       serialTxInput.value = '';
@@ -1840,6 +1967,11 @@
           btnBleConnect.classList.add('btn-secondary');
           bleStatus.textContent = 'Status: BLE device disconnected.';
           appendLog('SYS', 'BLE display disconnected.');
+          if (!activePort) {
+            serialStatusPill.className = 'status-pill';
+            serialStatusText.textContent = 'Disconnected';
+            portDetailsBadge.textContent = 'Not Connected';
+          }
         }
 
         device.removeEventListener('gattserverdisconnected', onBleDisconnected);
@@ -1877,8 +2009,15 @@
                 const tx = await service.getCharacteristic(txCharacteristicUuid);
                 await tx.startNotifications();
                 tx.addEventListener('characteristicvaluechanged', (e) => {
-                  const reply = new TextDecoder().decode(e.target.value);
-                  appendLog('RX', `[BLE <- OLED] ${reply.trim()}`);
+                  bleRxBuffer += new TextDecoder().decode(e.target.value);
+                  const lines = bleRxBuffer.split('\n');
+                  bleRxBuffer = lines.pop();
+                  for (const line of lines) {
+                    const cleaned = line.replace(/\r$/, '');
+                    if (cleaned && !handleIdeTransportLine(cleaned)) {
+                      appendLog('RX', `[BLE <- ESP32] ${cleaned}`);
+                    }
+                  }
                 });
                 bleTxChar = tx;
               } catch (_) {}
@@ -1902,6 +2041,9 @@
         btnBleConnect.classList.remove('btn-secondary');
         btnBleConnect.classList.add('btn-danger');
         bleStatus.textContent = `Status: Connected to ${device.name || 'ESP32-OLED'}!`;
+        serialStatusPill.className = 'status-pill connected';
+        serialStatusText.textContent = 'Connected (BLE UART)';
+        portDetailsBadge.textContent = `BLE: ${device.name || 'ESP32-OLED'}`;
         appendLog('SYS', `BLE connected to ${device.name || 'ESP32-OLED'} (Nordic UART). Ready to send text.`);
       } catch (err) {
         if (err.name !== 'NotFoundError') {
@@ -1940,6 +2082,471 @@
         appendLog('ERR', `BLE send error: ${err.message}`);
       }
     }
+
+    async function sendBluetoothCommand(text) {
+      if (!bleChar) throw new Error('Bluetooth UART is not connected.');
+      const bytes = new TextEncoder().encode(text);
+      for (let offset = 0; offset < bytes.length; offset += 20) {
+        const part = bytes.slice(offset, offset + 20);
+        if (bleChar.properties && bleChar.properties.writeWithoutResponse) {
+          await bleChar.writeValueWithoutResponse(part);
+        } else {
+          await bleChar.writeValueWithResponse(part);
+        }
+        await new Promise(resolve => setTimeout(resolve, 5));
+      }
+      appendLog('TX', `[BLE UART] ${text.trimEnd()}`);
+    }
+
+    // --- Browser-local FScript workspace and device transfer ---
+    const ideKey = 'esp32-mini-tools.workspace.v1';
+    const ideFiles = new Map();
+    const ideList = document.querySelector('#ide-file-list');
+    const ideDeviceList = document.querySelector('#ide-device-list');
+    const ideName = document.querySelector('#ide-filename');
+    const ideCode = document.querySelector('#ide-code');
+    const ideHighlight = document.querySelector('#ide-highlight');
+    const ideDiagnostics = document.querySelector('#ide-diagnostics');
+    let activeIdeFile = '';
+    let ideTreePending = false;
+    let ideTreeLines = [];
+    let ideTreeRoot = '/';
+    let ideReadPath = '';
+    let ideReadLines = [];
+    let activeDeviceFile = '';
+    let bleRxBuffer = '';
+    const starterCode = `NAME New App
+AUTHOR User
+VERSION 1.0
+ON_START
+  CLS
+  TEXT 0 0 "Hello ESP32" 1
+  TEXT 0 54 "BACK: Exit"
+  FLUSH
+END
+`;
+    const supportedOps = new Set([
+      'NAME','AUTHOR','VERSION','IMPORT','ON_START','ON_INPUT','ON_LOOP','END','FUNC','ENDFUNC',
+      'LABEL','SET','ADD','SUB','MUL','MOD','RAND','CONCAT','GOTO','IF','CALL','CLS','TEXT',
+      'RECT','BAR','FLUSH','PINMODE','DWRITE','DREAD','AREAD','TONE','GET_HEAP','GET_UPTIME',
+      'WIFI_SCAN','PRINT','EXIT'
+    ]);
+
+    function escapeHtml(value) {
+      return value.replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+    }
+
+    function highlightLine(line) {
+      const tokens = line.match(/"(?:\\.|[^"\\])*"|\/\/.*|#.*|\b[A-Z_][A-Z0-9_]*\b|./gi) || [];
+      return tokens.map(token => {
+        const safe = escapeHtml(token);
+        if (token.startsWith('//') || token.startsWith('#')) return `<span class="tok-comment">${safe}</span>`;
+        if (token.startsWith('"')) return `<span class="tok-string">${safe}</span>`;
+        const upper = token.toUpperCase();
+        if (['NAME','AUTHOR','VERSION','IMPORT'].includes(upper)) return `<span class="tok-meta">${safe}</span>`;
+        if (supportedOps.has(upper)) return `<span class="tok-key">${safe}</span>`;
+        return safe;
+      }).join('');
+    }
+
+    function validateFScript(source) {
+      const lines = source.split(/\r?\n/);
+      const labels = new Set();
+      const references = [];
+      const blocks = [];
+      const errors = [];
+      lines.forEach((raw, index) => {
+        const line = raw.trim();
+        if (!line || line.startsWith('#') || line.startsWith('//')) return;
+        const tokens = line.match(/"(?:\\.|[^"\\])*"|\S+/g) || [];
+        const op = (tokens[0] || '').toUpperCase();
+        if (!supportedOps.has(op)) {
+          errors.push(`Line ${index + 1}: unknown instruction "${tokens[0]}".`);
+          return;
+        }
+        if (op === 'LABEL') {
+          if (!tokens[1]) errors.push(`Line ${index + 1}: LABEL requires a name.`);
+          else labels.add(tokens[1]);
+        } else if (op === 'GOTO') {
+          if (!tokens[1]) errors.push(`Line ${index + 1}: GOTO requires a label.`);
+          else references.push({name: tokens[1], line: index + 1});
+        } else if (op === 'IF') {
+          if (tokens.length < 6 || tokens[4].toUpperCase() !== 'GOTO') {
+            errors.push(`Line ${index + 1}: expected IF <value> <operator> <value> GOTO <label>.`);
+          } else references.push({name: tokens[5], line: index + 1});
+        }
+        if (['ON_START','ON_INPUT','ON_LOOP','FUNC'].includes(op)) blocks.push({op, line: index + 1});
+        if (op === 'END' || op === 'ENDFUNC') {
+          const expected = op === 'END' ? ['ON_START','ON_INPUT','ON_LOOP'] : ['FUNC'];
+          if (!blocks.length || !expected.includes(blocks[blocks.length - 1].op)) {
+            errors.push(`Line ${index + 1}: unmatched ${op}.`);
+          } else blocks.pop();
+        }
+      });
+      for (const reference of references) {
+        if (!labels.has(reference.name)) errors.push(`Line ${reference.line}: label "${reference.name}" is not defined.`);
+      }
+      for (const block of blocks) errors.push(`Line ${block.line}: ${block.op} block is not closed.`);
+      return errors;
+    }
+
+    function renderIde() {
+      ideList.replaceChildren();
+      const files = [...ideFiles.values()].sort((a, b) => a.name.localeCompare(b.name));
+      for (const folder of ['apps', 'libs']) {
+        const heading = document.createElement('li');
+        heading.textContent = `/${folder}/`;
+        heading.style.cssText = 'padding:7px 10px;color:#94a3b8;font:11px var(--mono-font);background:#0b1220;';
+        ideList.appendChild(heading);
+        for (const file of files.filter(item => (item.name.endsWith('.flib') ? 'libs' : 'apps') === folder)) {
+          const row = document.createElement('li');
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = file.name;
+          button.classList.toggle('active', file.name === activeIdeFile);
+          button.addEventListener('click', () => openIdeFile(file.name));
+          row.appendChild(button);
+          ideList.appendChild(row);
+        }
+      }
+    }
+
+    function updateIdeEditor() {
+      const file = ideFiles.get(activeIdeFile);
+      const isBinary = !!(file && file.binary);
+      ideName.value = activeIdeFile || ideName.value;
+      ideCode.readOnly = isBinary;
+      if (isBinary) {
+        const bytes = base64ToBytes(file.content);
+        const preview = [...bytes.slice(0, 2048)].map((value, i) =>
+          `${i % 16 === 0 ? `${i.toString(16).padStart(4, '0')}: ` : ''}${value.toString(16).padStart(2, '0')} `).join('');
+        ideCode.value = preview || '(empty binary file)';
+        ideHighlight.textContent = preview;
+        ideDiagnostics.innerHTML = '<span class="ok">Binary file · read-only hex preview · raw bytes preserved for transfer.</span>';
+        return;
+      }
+      ideCode.value = file ? file.content : starterCode;
+      refreshIdeCode();
+    }
+
+    function refreshIdeCode() {
+      const source = ideCode.value;
+      ideHighlight.innerHTML = source.split('\n').map(highlightLine).join('\n') + '\n';
+      ideHighlight.scrollTop = ideCode.scrollTop;
+      ideHighlight.scrollLeft = ideCode.scrollLeft;
+      const errors = validateFScript(source);
+      ideDiagnostics.innerHTML = errors.length
+        ? errors.map(error => `<div class="error">${escapeHtml(error)}</div>`).join('')
+        : '<span class="ok">No FScript syntax errors detected.</span>';
+    }
+
+    function openIdeFile(name) {
+      const previous = ideFiles.get(activeIdeFile);
+      if (previous && !previous.binary) previous.content = ideCode.value;
+      activeIdeFile = name;
+      renderIde();
+      updateIdeEditor();
+    }
+
+    function bytesToBase64(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(i, Math.min(i + 0x8000, bytes.length)));
+      }
+      return btoa(binary);
+    }
+
+    function base64ToBytes(value) {
+      const binary = atob(value || '');
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; ++i) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    function safeWorkspaceName(value) {
+      const name = value.split(/[\\/]/).pop().trim();
+      if (!name || name.length > 255 || name.includes('..') || !/^[A-Za-z0-9._-]+\.(fapp|flib|bin)$/i.test(name)) {
+        throw new Error('Filename must be a simple .fapp, .flib, or .bin name up to 255 characters.');
+      }
+      return name.replace(/\.(fapp|flib|bin)$/i, (_, extension) => `.${extension.toLowerCase()}`);
+    }
+
+    function saveIdeWorkspace() {
+      localStorage.setItem(ideKey, JSON.stringify([...ideFiles.values()]));
+    }
+
+    function renderDeviceTree(entries) {
+      ideDeviceList.replaceChildren();
+      for (const entry of entries) {
+        const row = document.createElement('li');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `${entry.directory ? '▸ ' : '  '}${entry.path}`;
+        button.addEventListener('click', () => {
+          if (entry.directory) {
+            document.querySelector('#ide-device-path').value = entry.path;
+            activeDeviceFile = '';
+            requestDeviceTree(entry.path);
+          } else {
+            activeDeviceFile = entry.path;
+            loadDeviceFile(entry.path);
+          }
+        });
+        row.appendChild(button);
+        ideDeviceList.appendChild(row);
+      }
+    }
+
+    function handleIdeTransportLine(line) {
+      if (line === 'FS_TREE_BEGIN') {
+        ideTreePending = true;
+        ideTreeLines = [];
+        return true;
+      }
+      if (ideTreePending) {
+        if (line === 'FS_TREE_END') {
+          ideTreePending = false;
+          const entries = [];
+          for (const row of ideTreeLines) {
+            const match = row.match(/^\s*\[([DF])\]\s+(.+?)(?:\s+\(\d+ bytes\))?$/);
+            if (!match) continue;
+            let path = match[2];
+            if (!path.startsWith('/')) path = `${ideTreeRoot.replace(/\/$/, '')}/${path}`;
+            entries.push({path, directory: match[1] === 'D'});
+          }
+          renderDeviceTree(entries);
+          appendLog('SYS', `Device tree refreshed (${entries.length} entries).`);
+        } else {
+          ideTreeLines.push(line);
+        }
+        return true;
+      }
+      if (line.startsWith('FS64_BEGIN:')) {
+        ideReadPath = line.substring('FS64_BEGIN:'.length);
+        ideReadLines = [];
+        return true;
+      }
+      if (line.startsWith('FS64_ERROR:')) {
+        appendLog('ERR', line.substring('FS64_ERROR:'.length));
+        ideReadPath = '';
+        ideReadLines = [];
+        return true;
+      }
+      if (line === 'FS64_END') {
+        if (!ideReadPath) return true;
+        try {
+          const encoded = ideReadLines.join('').trim();
+          const bytes = base64ToBytes(encoded);
+          const name = ideReadPath.split('/').pop();
+          const binary = name.toLowerCase().endsWith('.bin');
+          const content = binary ? encoded : new TextDecoder().decode(bytes);
+          addIdeFile({name, content, binary});
+          appendLog('SYS', `Loaded ${ideReadPath} from the device.`);
+        } catch (error) {
+          appendLog('ERR', `Could not decode ${ideReadPath}: ${error.message}`);
+        }
+        ideReadPath = '';
+        ideReadLines = [];
+        return true;
+      }
+      if (ideReadPath) {
+        ideReadLines.push(line);
+        return true;
+      }
+      return false;
+    }
+
+    async function requestDeviceTree(path) {
+      const cleanPath = path.trim() || '/';
+      if (cleanPath !== '/' && (!/^\/(apps|libs)(\/[^/]+)*$/.test(cleanPath) || cleanPath.includes('..'))) {
+        appendLog('ERR', 'Device browsing is restricted to /, /apps, and /libs.');
+        return;
+      }
+      ideTreeRoot = cleanPath;
+      ideTreePending = true;
+      ideTreeLines = [];
+      if (!await sendSerialText(`tree ${cleanPath}`)) {
+        ideTreePending = false;
+        appendLog('ERR', 'Connect USB Serial or BLE UART to browse device files.');
+      } else {
+        setTimeout(() => {
+          if (ideTreePending) {
+            ideTreePending = false;
+            appendLog('ERR', 'Device tree response timed out.');
+          }
+        }, 5000);
+      }
+    }
+
+    async function loadDeviceFile(path) {
+      if (!/^\/(apps|libs)\/.+$/.test(path) || path.includes('..')) {
+        appendLog('ERR', 'Invalid device file path.');
+        return;
+      }
+      ideReadPath = path;
+      ideReadLines = [];
+      if (!await sendSerialText(`fs get64 ${path}`)) {
+        ideReadPath = '';
+        appendLog('ERR', 'Connect USB Serial or BLE UART to read device files.');
+      } else {
+        setTimeout(() => {
+          if (ideReadPath === path) {
+            ideReadPath = '';
+            ideReadLines = [];
+            appendLog('ERR', `Timed out reading ${path} from the device.`);
+          }
+        }, 5000);
+      }
+    }
+
+    function addIdeFile(file) {
+      ideFiles.set(file.name, file);
+      activeIdeFile = file.name;
+      saveIdeWorkspace();
+      renderIde();
+      updateIdeEditor();
+    }
+
+    function downloadIdeFile() {
+      const file = ideFiles.get(activeIdeFile);
+      if (!file) return;
+      const data = file.binary ? base64ToBytes(file.content) : new TextEncoder().encode(file.content);
+      const blob = new Blob([data], {type: 'application/octet-stream'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = file.name;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    }
+
+    async function sendIdeFile() {
+      try {
+        const name = safeWorkspaceName(ideName.value);
+        const file = ideFiles.get(activeIdeFile) || {name, content: ideCode.value, binary: false};
+        file.name = name;
+        if (!file.binary) {
+          file.content = ideCode.value;
+          const errors = validateFScript(file.content);
+          if (errors.length) throw new Error(`Fix ${errors.length} FScript diagnostic(s) before sending.`);
+        }
+        const path = `${name.toLowerCase().endsWith('.flib') ? '/libs/' : '/apps/'}${name}`;
+        const bytes = file.binary ? base64ToBytes(file.content) : new TextEncoder().encode(file.content);
+        if (!bytes.length) {
+          if (!await sendSerialText(`touch ${path}`)) throw new Error('Could not create the file on the device.');
+        } else {
+          const commandPrefix = 'fs append64 ';
+          const maxChunkBytes = Math.min(
+            240,
+            Math.floor((511 - commandPrefix.length - path.length - 1) / 4) * 3,
+          );
+          if (maxChunkBytes < 1) throw new Error('Filename is too long for the device command buffer.');
+          for (let offset = 0; offset < bytes.length; offset += maxChunkBytes) {
+            const chunk = bytes.subarray(offset, Math.min(offset + maxChunkBytes, bytes.length));
+            const encoded = bytesToBase64(chunk);
+            if (!await sendSerialText(`fs ${offset === 0 ? 'write64' : 'append64'} ${path}|${encoded}`)) {
+              throw new Error('Serial transfer stopped before the file was complete.');
+            }
+          }
+        }
+        if (activeIdeFile && activeIdeFile !== name) ideFiles.delete(activeIdeFile);
+        ideFiles.set(name, file);
+        activeIdeFile = name;
+        saveIdeWorkspace();
+        renderIde();
+        appendLog('SYS', `Sent ${name} to ${path} over the active transport.`);
+      } catch (error) {
+        appendLog('ERR', `IDE transfer failed: ${error.message}`);
+      }
+    }
+
+    document.querySelector('#ide-code').addEventListener('input', refreshIdeCode);
+    ideCode.addEventListener('scroll', () => {
+      ideHighlight.scrollTop = ideCode.scrollTop;
+      ideHighlight.scrollLeft = ideCode.scrollLeft;
+    });
+    document.querySelector('#ide-import-files').addEventListener('click', () => document.querySelector('#ide-import-input').click());
+    document.querySelector('#ide-import-input').addEventListener('change', async (event) => {
+      for (const inputFile of event.target.files || []) {
+        try {
+          const name = safeWorkspaceName(inputFile.name);
+          const binary = name.toLowerCase().endsWith('.bin');
+          const content = binary ? bytesToBase64(new Uint8Array(await inputFile.arrayBuffer())) : await inputFile.text();
+          addIdeFile({name, content, binary});
+        } catch (error) {
+          appendLog('ERR', `Import failed: ${error.message}`);
+        }
+      }
+      event.target.value = '';
+    });
+    document.querySelector('#ide-new-file').addEventListener('click', () => {
+      try {
+        const name = safeWorkspaceName(ideName.value);
+        addIdeFile({name, content: starterCode, binary: false});
+      } catch (error) {
+        appendLog('ERR', error.message);
+      }
+    });
+    document.querySelector('#ide-save-file').addEventListener('click', () => {
+      try {
+        const name = safeWorkspaceName(ideName.value);
+        const file = ideFiles.get(activeIdeFile) || {name, content: '', binary: false};
+        file.name = name;
+        if (!file.binary) file.content = ideCode.value;
+        if (activeIdeFile && activeIdeFile !== name) ideFiles.delete(activeIdeFile);
+        ideFiles.set(name, file);
+        activeIdeFile = name;
+        saveIdeWorkspace();
+        renderIde();
+        appendLog('SYS', `Saved ${name} in the browser workspace.`);
+      } catch (error) {
+        appendLog('ERR', error.message);
+      }
+    });
+    document.querySelector('#ide-send-file').addEventListener('click', sendIdeFile);
+    document.querySelector('#ide-refresh-device').addEventListener('click', () =>
+      requestDeviceTree(document.querySelector('#ide-device-path').value));
+    document.querySelector('#ide-mkdir-device').addEventListener('click', async () => {
+      const directory = prompt('New directory name');
+      if (!directory || !/^[A-Za-z0-9._-]+$/.test(directory) || directory.includes('..')) return;
+      const parent = document.querySelector('#ide-device-path').value.replace(/\/$/, '');
+      if (!/^\/(apps|libs)(\/[^/]+)*$/.test(parent) || parent.includes('..')) {
+        appendLog('ERR', 'Choose a directory under /apps or /libs first.');
+        return;
+      }
+      const path = `${parent}/${directory}`;
+      if (await sendSerialText(`mkdir ${path}`)) requestDeviceTree(parent || '/');
+    });
+    document.querySelector('#ide-delete-device-file').addEventListener('click', async () => {
+      if (!activeDeviceFile || !confirm(`Delete ${activeDeviceFile} from the ESP32?`)) return;
+      const parent = activeDeviceFile.substring(0, activeDeviceFile.lastIndexOf('/')) || '/';
+      if (await sendSerialText(`rm ${activeDeviceFile}`)) {
+        activeDeviceFile = '';
+        requestDeviceTree(parent);
+      }
+    });
+    document.querySelector('#ide-export-file').addEventListener('click', downloadIdeFile);
+    document.querySelector('#ide-delete-file').addEventListener('click', () => {
+      if (!activeIdeFile) return;
+      ideFiles.delete(activeIdeFile);
+      activeIdeFile = '';
+      saveIdeWorkspace();
+      renderIde();
+      updateIdeEditor();
+    });
+
+    try {
+      const stored = JSON.parse(localStorage.getItem(ideKey) || '[]');
+      if (Array.isArray(stored)) {
+        for (const file of stored) {
+          if (file && typeof file.name === 'string' && typeof file.content === 'string') {
+            ideFiles.set(file.name, {name: file.name, content: file.content, binary: !!file.binary});
+          }
+        }
+      }
+    } catch (_) {}
+    renderIde();
+    if (ideFiles.size) activeIdeFile = ideFiles.keys().next().value;
+    updateIdeEditor();
 
     document.querySelector('#btn-ble-connect').addEventListener('click', handleBleConnect);
     document.querySelector('#btn-ble-send').addEventListener('click', handleBleSend);

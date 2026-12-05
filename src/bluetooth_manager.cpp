@@ -123,9 +123,14 @@ class ServerCallbacks final : public NimBLEServerCallbacks {
     gConnected = false;
     resetRxBuffer();
     if (Serial.availableForWrite() > 0) {
-      Serial.printf("[BLE] Client disconnected (0x%02X). Restarting advertising...\n", reason);
+      Serial.printf("[BLE] Client disconnected (0x%02X).\n", reason);
     }
-    NimBLEDevice::startAdvertising();
+    if (gBtActive) {
+      if (Serial.availableForWrite() > 0) {
+        Serial.println("[BLE] Restarting advertising...");
+      }
+      NimBLEDevice::startAdvertising();
+    }
   }
   void onMTUChange(uint16_t MTU, NimBLEConnInfo& /* connInfo */) override {
     if (Serial.availableForWrite() > 0) {
@@ -231,9 +236,13 @@ void setBluetoothEnabled(bool enable) {
   if (!gBtActive) return;
 
 #if defined(USE_CLASSIC_BT) && defined(CONFIG_IDF_TARGET_ESP32)
+  gBtActive = false;
   gClassicSerial.end();
   Serial.println("[BT] Classic Bluetooth OFF");
 #else
+  // Mark the radio disabled before stopping services so a disconnect callback
+  // during teardown cannot restart advertising.
+  gBtActive = false;
   if (gpScanner != nullptr && gpScanner->isScanning()) {
     gpScanner->stop();
   }
@@ -246,7 +255,6 @@ void setBluetoothEnabled(bool enable) {
   Serial.println("[BLE] Bluetooth LE OFF");
 #endif
   gConnected = false;
-  gBtActive = false;
   resetRxBuffer();
 }
 
@@ -348,6 +356,7 @@ bool sendX3Action(X3Action action) {
 }
 
 const char* getX3RemoteStatus() {
+  if (!gBtActive) return "Bluetooth off";
 #if defined(USE_CLASSIC_BT) && defined(CONFIG_IDF_TARGET_ESP32)
   return "BLE unavailable";
 #else
@@ -412,8 +421,16 @@ bool sendBluetoothResponse(const char* text) {
   return true;
 #else
   if (gpTxCharacteristic != nullptr) {
-    gpTxCharacteristic->setValue(std::string(text));
-    gpTxCharacteristic->notify();
+    const size_t length = strlen(text);
+    constexpr size_t kSafeNotifyBytes = 20;
+    for (size_t offset = 0; offset < length; offset += kSafeNotifyBytes) {
+      const size_t count = length - offset < kSafeNotifyBytes
+                               ? length - offset
+                               : kSafeNotifyBytes;
+      gpTxCharacteristic->setValue(std::string(text + offset, count));
+      if (!gpTxCharacteristic->notify()) return false;
+      if (offset + count < length) delay(2);
+    }
     return true;
   }
   return false;

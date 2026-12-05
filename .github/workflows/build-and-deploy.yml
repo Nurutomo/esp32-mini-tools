@@ -89,7 +89,7 @@ jobs:
             .pio/build/${{ matrix.board }}/bootloader.bin
             .pio/build/${{ matrix.board }}/partitions.bin
             .pio/build/${{ matrix.board }}/firmware.bin
-          key: pio-bins-${{ runner.os }}-${{ matrix.board }}-${{ hashFiles('platformio.ini', 'src/**', 'include/**', 'lib/**') }}
+          key: pio-bins-${{ runner.os }}-${{ matrix.board }}-${{ github.sha }}-${{ hashFiles('platformio.ini', 'src/**', 'include/**', 'lib/**', 'scripts/**') }}
 
       - name: Check cached firmware binaries
         id: check-firmware

@@ -15,6 +15,8 @@ void listScreen(const char* title, const char* const* items, uint8_t count,
 void buttonMonitor(uint16_t analogValue, uint8_t pin, const char* label);
 void text(const char* title, const char* body);
 void x3Remote(const char* status);
+void textLines(const char* title, const char* const* lines, uint8_t count,
+               const char* footer = nullptr);
 void text(const char* title, const char* body, const BluetoothDeviceInfo* devices, uint8_t count,
           uint8_t selectedDevice);
 void settings(const ui::settings::Values& values, uint8_t selectedOption, bool editing);
