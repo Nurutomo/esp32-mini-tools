@@ -104,12 +104,7 @@ void drawHeaderBar(const char* title) {
 void drawSelectableRow(int y, int h, const char* label, bool selected) {
   if (selected) {
     displayHal.drawRoundRect(1, y - 1, OLED_WIDTH - 2, h, 2, true, true);
-    const size_t len = label != nullptr ? strlen(label) : 0;
-    int cx = 5;
-    for (size_t i = 0; i < len && cx <= OLED_WIDTH - 6; ++i) {
-      displayHal.drawChar(cx, y, label[i], false, true, 1, false);
-      cx += 6;
-    }
+    displayHal.drawText(5, y, label != nullptr ? label : "", true, 1);
   } else {
     displayHal.drawText(5, y, label != nullptr ? label : "", false, 1);
   }

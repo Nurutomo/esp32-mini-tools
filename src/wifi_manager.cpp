@@ -37,13 +37,12 @@ bool connectProfile(const WifiCredentials& credentials, uint32_t now) {
                                                 credentials.identity,
                                                 credentials.username)) return false;
 
-  if (!gWifiActive) {
-    WiFi.mode(WIFI_STA);
-    WiFi.setAutoReconnect(true);
-    gWifiActive = true;
-  } else {
-    WiFi.disconnect(false);
-  }
+  if (!gWifiActive) gWifiActive = true;
+  WiFi.disconnect(false);
+  if (gApActive) WiFi.softAPdisconnect(true);
+  WiFi.mode(WIFI_STA);
+  WiFi.setAutoReconnect(true);
+  gApActive = false;
   if (security == ui::settings::model::Security::Eduroam) {
 #if CONFIG_ESP_WIFI_ENTERPRISE_SUPPORT
     // ponytail: no CA certificate, so the RADIUS server is not validated. Add a
@@ -89,10 +88,15 @@ void initWifi() {
 void setWifiEnabled(bool enable, const SystemConfig& cfg) {
   if (enable) {
     const bool hasSta = cfg.staSsid[0] != '\0';
-    WiFi.mode(WIFI_AP_STA);
+    WiFi.mode(hasSta ? WIFI_STA : WIFI_AP);
     WiFi.setAutoReconnect(true);
-    WiFi.softAP(cfg.apSsid, cfg.apPass);
-    gApActive = true;
+    if (!hasSta) {
+      WiFi.softAP(cfg.apSsid, cfg.apPass);
+      gApActive = true;
+    } else {
+      WiFi.softAPdisconnect(true);
+      gApActive = false;
+    }
     gWifiActive = true;
     if (hasSta) {
       WiFi.begin(cfg.staSsid, cfg.staPass);
